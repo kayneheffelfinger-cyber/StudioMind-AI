@@ -12,7 +12,7 @@ function element(){return {classList:{toggle(){}},children:[],append(e){this.chi
 const context=vm.createContext({document:{querySelector:s=>dom[s]??=element(),querySelectorAll:()=>[],createElement:element},location:{protocol:'http:',hostname:'127.0.0.1',port:'4317'},fetch:(path,o)=>fetch(url+path,o),confirm:()=>true,setInterval(){}})
 vm.runInContext(html.split('<script>')[1].split('</script>')[0]+js,context)
 dom['#ideas'].children[1].onclick()
-assert.match(dom['#code'].value,/RebirthPad/)
+assert.match(dom['#code'].value,/RespawnLocation/)
 dom['#save'].onclick()
 dom['#versions'].onclick()
 dom['#log'].children[0].onclick()
@@ -39,3 +39,16 @@ assert.equal(web['#download'].hidden,false)
 web['#ideas'].children[2].onclick()
 assert.match(web['#code'].value,/Instance.new/)
 console.log('Passed static demo checks')
+
+web['#scriptType']={value:'client'}
+web['#scriptName']={value:'Inventory'}
+web['#newDialog']={close(){}}
+web['#code'].focus=()=>{}
+web['#scriptName'].value='Inventory'
+web['#createForm'].onsubmit({preventDefault(){}})
+assert.equal(web['#file'].textContent,'Inventory.client.lua')
+assert.equal(web['#code'].value,'')
+web['#scriptName'].value='Inventory'
+web['#createForm'].onsubmit({preventDefault(){}})
+assert.match(web['#nameError'].textContent,/unique/)
+console.log('Passed blank script checks')
