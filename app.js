@@ -1,3 +1,4 @@
+const $=s=>document.querySelector(s), el=id=>$('#'+id);
 const samples=[
 ['Coins.server.lua','coins','Coin pickups','Collect coins and track scores',`-- ServerScriptService • Script
 -- Add anchored Parts named Coin to Workspace.
@@ -136,9 +137,9 @@ function lines(){
  $('pre').textContent=Array.from({length:n},(_,i)=>i+1).join('\n')
  el('count').textContent='Luau · '+n+' lines'
 }
-function save(){
- current.history.unshift([new Date().toLocaleTimeString(),current.draft])
- current.history.length=Math.min(25,current.history.length)
+function save(target=current){
+ target.history.unshift([new Date().toLocaleTimeString(),target.draft])
+ target.history.length=Math.min(25,target.history.length)
 }
 function show(v){
  view=v
@@ -245,17 +246,67 @@ async function refresh(){
  }catch{el('connection').textContent='Server offline';el('connection').className='';el('note').textContent='Start server · see Setup'}
 }
 const localServer=location.hostname==='127.0.0.1' && location.port==='4317'
+const sessionKeys=new Map()
+const vendor=el('vendor'),token=el('token')
+const hasProvider=p=>Object.hasOwn(providers,p)
+function keyStatus(){
+ const p=vendor.value
+ token.value=''
+ el('modelId').textContent=(localServer&&state?.models?.[p])||providers[p].model
+ el('getKey').href=providers[p].link
+ el('forgetKey').disabled=!sessionKeys.has(p)
+ el('keyInfo').textContent=sessionKeys.has(p)?'Key added for this tab. Paste another to replace it.':localServer&&state?.keys.includes(p)?'Using the server key from .env.':'No key added for this provider.'
+}
+function openKeys(){
+ if(!localServer && (location.protocol!=='https:' || (typeof window!=='undefined' && window.top!==window.self))){
+  say('Open StudioMind directly over HTTPS or use the local setup to add keys.')
+  return
+ }
+ vendor.value=hasProvider(mode.value)?mode.value:'Groq'
+ keyStatus()
+ el('keyDialog').showModal()
+}
+if(typeof window!=='undefined')window.addEventListener('pagehide',()=>{sessionKeys.clear();token.value=''})
+el('keys').onclick=openKeys
+vendor.onchange=keyStatus
+el('keyDialog').onclose=()=>{token.value=''}
+el('closeKeys').onclick=()=>el('keyDialog').close()
+el('forgetKey').onclick=()=>{sessionKeys.delete(vendor.value);keyStatus();pricing()}
+el('useKey').onclick=()=>{
+ const p=vendor.value,k=token.value.trim()
+ if(!/^[!-~]{12,512}$/.test(k)){
+  el('keyInfo').textContent='Paste only the key, without spaces or a Bearer prefix.'
+  return
+ }
+ sessionKeys.set(p,k);token.value=''
+ mode.value=p;pricing();el('keyDialog').close()
+ say(p+' selected. Send a prompt to try the key.')
+}
+token.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el('useKey').click()}}
+el('transport').textContent=localServer?'The local server sends requests to your provider. For persistent keys, use .env.':'Your browser sends the key, filename, draft and prompt directly to the selected provider. OpenRouter forwards prompts to a model provider. For sensitive work, use the local setup.'
+if(!localServer){
+ el('localModes').disabled=true
+ el('localModes').hidden=true
+}
+async function requestCode(m,name,source,prompt){
+ const key=sessionKeys.get(m)
+ if(localServer)return (await post('generate',{name,source,prompt,mode:m,key})).code
+ if(!hasProvider(m)||!key)throw Error('Choose a provider and add a key first.')
+ const {base,model}=providers[m]
+ return completion(m,key,base,model,JSON.stringify({request:prompt,script:name,source}))
+}
+
 if(localServer){
  refresh();setInterval(refresh,2000)
 }else{
- el('connection').textContent='Web demo'
+ el('connection').textContent='Web workspace'
  el('note').textContent='Local edits · saved in this tab only'
  el('connect').textContent='Get Studio plugin'
- el('setup').textContent='Get desktop setup'
- mode.disabled=true
- el('hint').textContent='Web demo · Use the desktop setup for AI and Roblox Studio.'
+ el('setup').textContent='Studio setup'
+ mode.disabled=false
+ el('hint').textContent='Select API keys for Groq, Gemini or OpenRouter. Templates work offline.'
  el('apply').textContent='Set up Studio'
- el('settings').textContent='API keys belong in your local .env file only.'
+ el('settings').textContent='Use API keys in the header for browser access.'
  el('download').hidden=false
 }
 el('apply').onclick=async()=>{
@@ -275,7 +326,12 @@ $('article form').onsubmit=async e=>{
  e.preventDefault()
  const prompt=ask.value.trim(),file=current,source=file.draft,m=mode.value
  if(!prompt||busy)return
- if(['OpenAI','Grok','Dual'].includes(m)&&!confirm(el('hint').textContent+' Continue with '+file.name+'?'))return
+ if([...sessionKeys.values()].some(k=>prompt.includes(k)||source.includes(k)||file.name.includes(k))){
+  say('Remove the API key from the prompt, filename or draft before sending.')
+  return
+ }
+ if(hasProvider(m)&&!sessionKeys.has(m)&&!(localServer&&state?.keys.includes(m)))return openKeys()
+ if(!['Templates','Ollama'].includes(m)&&!confirm('Send the prompt, filename and entire current draft of '+file.name+' to '+(m==='Dual'?'OpenAI and Grok':m==='OpenRouter'?'OpenRouter and its chosen model provider':m)+'? API charges may apply.'))return
  say(prompt,true);ask.value=''
  if(m==='Templates'){
  const i=[/coin|score|leaderstat/i,/checkpoint|respawn|flag/i,/obby|course|platform/i,/sprint|run faster|speed/i].map(r=>r.test(prompt)).lastIndexOf(true)
@@ -283,11 +339,11 @@ $('article form').onsubmit=async e=>{
  }
  busy=true;el('send').disabled=true;el('send').textContent='…'
  try{
- const {code:result}=await post('generate',{name:file.name,source,prompt,mode:m})
+ const result=await requestCode(m,file.name,source,prompt)
  if(file.draft!==source){
  file.history.unshift(['AI result',result]);say('Draft changed. Find the AI result in History for '+file.name)
  }else{
- save();file.draft=result;if(current===file)show('draft')
+ save(file);file.draft=result;if(current===file)show('draft')
  say(m+' updated '+file.name+'. Compare Original and Draft before using it.')
  }
  }catch(err){say(err.message);ask.value=prompt}
