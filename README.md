@@ -2,9 +2,19 @@
 
 Local Roblox script editor for creating server and client scripts across game genres. GitHub stores the code. Run the website on the same computer as Studio. GitHub Pages alone cannot run the bridge.
 
-## Browser demo
+## Use your API key on the website
 
-The gh-pages branch contains a static demo for GitHub Pages. Try coin pickups, checkpoints, an obby course and sprint controls, edit Luau, save versions in this tab and copy code. No API keys or Studio access are used on the public page. For AI or plugin access, [download the full project](https://github.com/kayneheffelfinger-cyber/StudioMind-AI/archive/refs/heads/main.zip) and follow the instructions below.
+Open [StudioMind AI](https://kayneheffelfinger-cyber.github.io/StudioMind-AI/), select **API keys**, choose a provider, paste your own key and select **Use in this tab**. Select a script or create one, enter a prompt and confirm the request. Check the draft before copying it into Studio.
+
+| Provider | Default model | Local key variable |
+| --- | --- | --- |
+| [Groq](https://console.groq.com/keys) | llama-3.3-70b-versatile | GROQ_API_KEY |
+| [Gemini](https://aistudio.google.com/apikey) | gemini-3.5-flash-lite | GEMINI_API_KEY |
+| [OpenRouter](https://openrouter.ai/settings/keys) | openrouter/free | OPENROUTER_API_KEY |
+
+The web app holds keys in memory per tab. Select the provider and **Remove key**, or reload to clear all keys and unsaved work. Removing a key leaves any ongoing request active. Revoke compromised keys at the provider. Only use restricted keys on trusted devices. Browser extensions and scripts on this origin could access keys. Prefer the local .env setup for sensitive credentials.
+
+The public site sends your key directly to the chosen service with the filename, prompt and complete draft. OpenRouter may route your input to different model providers. Check each provider’s data policy, quotas and billing. Templates require no credentials. The public site has no server call cap. For browser restrictions, OpenAI, Grok, Dual, Ollama or the Studio plugin, [download the full project](https://github.com/kayneheffelfinger-cyber/StudioMind-AI/archive/refs/heads/main.zip).
 
 ## First run
 
@@ -19,7 +29,7 @@ Only one script snapshot and one queued replacement are active at once across al
 
 ## Optional AI
 
-Copy config.example to .env in this folder. Fill in OPENAI_API_KEY and/or XAI_API_KEY, save and restart. Never share that file or commit secrets. Optional settings OPENAI_MODEL, XAI_MODEL and OLLAMA_MODEL override model names. Dual sends the request to OpenAI then asks Grok to revise the result. Each request includes the current draft, file name and prompt only. Previous messages are not sent. Read the result before applying it. Calls may cost money. MAX_CALLS defaults to 10 cloud attempts per server launch including failures. This is not a dollar budget. Use provider billing controls too.
+Copy config.example to .env in this folder. Fill in one or more of the variables above, OPENAI_API_KEY or XAI_API_KEY, save and restart. Never share that file or commit secrets. A tab key overrides the matching local key until removed. Optional settings GROQ_MODEL, GEMINI_MODEL, OPENROUTER_MODEL, OPENAI_MODEL, XAI_MODEL and OLLAMA_MODEL override model names. Dual sends the request to OpenAI then asks Grok to revise the result. Each request includes the current draft, file name and prompt only. Previous messages are not sent. Read the result before applying it. Calls may cost money. MAX_CALLS defaults to 10 cloud attempts per server launch including failures. This is not a dollar budget. Use provider billing controls too.
 
 For local AI install [Ollama](https://ollama.com), run `ollama pull qwen2.5-coder:7b` and keep Ollama running. Select Ollama in the dropdown. Performance depends on your machine.
 
