@@ -1,95 +1,126 @@
 const samples=[
-['Sleep.server.lua','☾','Sleep points','Reward players over time',`-- ServerScriptService • Script
--- Demo rewards while sitting in a seat named Bed
+['Coins.server.lua','coins','Coin pickups','Collect coins and track scores',`-- ServerScriptService • Script
+-- Add anchored Parts named Coin to Workspace.
+-- Scores reset when players leave.
 local Players = game:GetService("Players")
 
 local function setup(player)
-    if player:FindFirstChild("leaderstats") then
-        return
+    local stats = player:FindFirstChild("leaderstats")
+    if not stats then
+        stats = Instance.new("Folder")
+        stats.Name = "leaderstats"
+        stats.Parent = player
     end
-    local stats = Instance.new("Folder")
-    stats.Name = "leaderstats"
-    local points = Instance.new("IntValue")
-    points.Name = "Sleep"
-    points.Parent = stats
-    stats.Parent = player
-
-    while player.Parent do
-        task.wait(1)
-        local char = player.Character
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
-        local seat = hum and hum.SeatPart
-        if seat and seat.Name == "Bed" then
-            points.Value += player:GetAttribute("Multiplier") or 1
-        end
+    if not stats:FindFirstChild("Coins") then
+        local coins = Instance.new("IntValue")
+        coins.Name = "Coins"
+        coins.Parent = stats
     end
 end
 
 Players.PlayerAdded:Connect(setup)
 for _, player in Players:GetPlayers() do
-    task.spawn(setup, player)
-end`],
-['Rebirth.server.lua','↻','Rebirth system','Reset points for a 2× boost',`-- ServerScriptService • Script
--- Create a Part named RebirthPad in Workspace
--- Requires Sleep points. Session only.
-local pad = workspace:WaitForChild("RebirthPad")
-local prompt = Instance.new("ProximityPrompt")
-prompt.ActionText = "Rebirth for 10,000 Sleep"
-prompt.Parent = pad
-prompt.Triggered:Connect(function(player)
-    local stats = player:FindFirstChild("leaderstats")
-    local sleep = stats and stats:FindFirstChild("Sleep")
-    if sleep and sleep.Value >= 10000 then
-        sleep.Value = 0
-        local old = player:GetAttribute("Multiplier") or 1
-        player:SetAttribute("Multiplier", old * 2)
-    end
-end)`],
-['DreamIsland.server.lua','◇','Dream island','Build a floating world',`-- ServerScriptService • Script
-local function block(pos, size, color)
-    local part = Instance.new("Part")
-    part.Anchored = true
-    part.Size = size
-    part.Position = pos
-    part.Color = color
-    part.Parent = workspace
+    setup(player)
 end
 
-local center = Vector3.new(0, 12, 0)
-for i = 0, 5 do
-    local width = 48 - i * 7
-    block(center - Vector3.new(0, i*4, 0),
-        Vector3.new(width, 4, width),
-        Color3.fromRGB(160-i*16, 128-i*14, 255-i*18))
+local function connect(coin)
+    if not coin:IsA("BasePart") or coin.Name ~= "Coin" then
+        return
+    end
+    coin.CanCollide = false
+    local ready = true
+    local alpha = coin.Transparency
+    coin.Touched:Connect(function(hit)
+        local player = Players:GetPlayerFromCharacter(hit.Parent)
+        if not player or not ready then return end
+        ready = false
+        player.leaderstats.Coins.Value += 1
+        coin.Transparency = 1
+        task.wait(5)
+        coin.Transparency = alpha
+        ready = true
+    end)
 end
-for i = -2, 2 do
-    block(center + Vector3.new(i*8, 7, 16),
-        Vector3.new(4, 10, 4),
-        Color3.fromRGB(105, 74, 162))
-    block(center + Vector3.new(i*8, 14, 16),
-        Vector3.new(8, 8, 8),
-        Color3.fromRGB(254, 191, 255))
+
+for _, item in workspace:GetDescendants() do
+    connect(item)
+end
+workspace.DescendantAdded:Connect(connect)`],
+['Checkpoints.server.lua','flag','Checkpoints','Respawn at the last flag',`-- ServerScriptService • Script
+-- Add SpawnLocations named Checkpoint.
+-- Name the neutral starting SpawnLocation Start.
+local Players = game:GetService("Players")
+
+local start = workspace:WaitForChild("Start")
+local function setup(player)
+    player.RespawnLocation = start
+end
+Players.PlayerAdded:Connect(setup)
+for _, player in Players:GetPlayers() do
+    setup(player)
+end
+
+for _, spawnPoint in workspace:GetDescendants() do
+    if spawnPoint:IsA("SpawnLocation")
+        and spawnPoint.Name == "Checkpoint" then
+        spawnPoint.Neutral = true
+        spawnPoint.Touched:Connect(function(hit)
+            local player = Players:GetPlayerFromCharacter(hit.Parent)
+            if player then
+                player.RespawnLocation = spawnPoint
+            end
+        end)
+    end
 end`],
-['SleepHUD.client.lua','▤','Sleep HUD','Display a live points counter',`-- StarterPlayerScripts • LocalScript
--- Requires the Sleep points script
-local player = game.Players.LocalPlayer
-local points = player:WaitForChild("leaderstats"):WaitForChild("Sleep")
-local gui = Instance.new("ScreenGui")
-gui.ResetOnSpawn = false
-gui.Parent = player:WaitForChild("PlayerGui")
-local label = Instance.new("TextLabel")
-label.Size = UDim2.fromOffset(200, 52)
-label.Position = UDim2.fromScale(0.04, 0.12)
-label.BackgroundColor3 = Color3.fromRGB(40, 31, 75)
-label.TextColor3 = Color3.new(1, 1, 1)
-label.TextSize = 22
-label.Parent = gui
-Instance.new("UICorner", label)
-local function update()
-    label.Text = "Sleep: " .. points.Value
+['Obby.server.lua','blocks','Obby course','Build a platform run',`-- ServerScriptService • Script
+-- Start on a blank baseplate near the origin.
+local course = Instance.new("Folder")
+course.Name = "PlatformRun"
+course.Parent = workspace
+
+local function platform(index)
+    local part = Instance.new("Part")
+    part.Name = "Step" .. index
+    part.Size = Vector3.new(8, 1, 8)
+    part.Anchored = true
+    part.Position = Vector3.new(
+        3 * math.sin(index),
+        index * 1.5,
+        -11 * index
+    )
+    part.Color = Color3.fromHSV(index / 16, 0.7, 1)
+    part.Parent = course
 end
-points.Changed:Connect(update)
-update()`]]
+
+for step = 1, 12 do
+    platform(step)
+end`],
+['Sprint.client.lua','bolt','Sprint controls','Run with Shift or touch',`-- StarterPlayerScripts • LocalScript
+local Players = game:GetService("Players")
+local actions = game:GetService("ContextActionService")
+local player = Players.LocalPlayer
+local originalSpeed
+
+local function sprint(_, state)
+    local character = player.Character
+    local human = character and character:FindFirstChildOfClass("Humanoid")
+    if not human then return end
+    if state == Enum.UserInputState.Begin then
+        originalSpeed = originalSpeed or human.WalkSpeed
+        human.WalkSpeed = originalSpeed * 1.5
+    elseif originalSpeed then
+        human.WalkSpeed = originalSpeed
+        originalSpeed = nil
+    end
+    return Enum.ContextActionResult.Sink
+end
+
+player.CharacterAdded:Connect(function()
+    originalSpeed = nil
+end)
+actions:BindAction("Sprint", sprint, true,
+    Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3)
+actions:SetTitle("Sprint", "Run")`]]
 const code=el('code'),mode=el('mode'),ask=el('ask'),chat=el('chat')
 let current,view,shared,state,busy=false
 function button(container,text,fn){
@@ -130,11 +161,30 @@ function openFile(item){
  show('draft')
 }
 const files=samples.map(([name,,, ,source])=>({name,source,draft:source,history:[]}))
+const folders=[]
 for(const folder of ['ServerScriptService','StarterPlayerScripts']){
  const d=document.createElement('details');d.open=true
  const summary=document.createElement('summary');summary.textContent=folder;d.append(summary)
- el('tree').append(d)
+ el('tree').append(d);folders.push(d)
  files.filter(f=>f.name.includes('client')===folder.startsWith('Starter')).forEach(f=>f.button=button(d,f.name,()=>openFile(f)))
+}
+el('newScript').onclick=()=>el('newDialog').showModal()
+el('cancelScript').onclick=()=>el('newDialog').close()
+el('createForm').onsubmit=e=>{
+ e.preventDefault()
+ const type=el('scriptType').value
+ const stem=el('scriptName').value.trim()
+ const name=stem+'.'+type+'.lua'
+ if(!/^[a-zA-Z0-9_-]{1,40}$/.test(stem)||files.some(f=>f.name.toLowerCase()===name.toLowerCase())){
+  el('nameError').textContent='Use a unique name with letters, numbers, dashes or underscores.'
+  return
+ }
+ const folder=folders[type==='client'?1:0]
+ const item={name,source:'',draft:'',history:[]}
+ item.button=button(folder,name,()=>openFile(item))
+ folder.open=true;files.push(item);openFile(item)
+ el('newDialog').close();el('nameError').textContent='';el('scriptName').value=''
+ code.focus()
 }
 function template(i){
  if(current.id){
@@ -143,9 +193,15 @@ function template(i){
  }else openFile(files[i])
  say('Opened '+samples[i][2]+'. Check the setup comments in the editor before testing.')
 }
+const icons={
+ coins:'M4 7a7 4 0 1 0 14 0a7 4 0 1 0 -14 0 M4 7v5c0 5 14 5 14 0V7 M4 12v5c0 5 14 5 14 0v-5',
+ flag:'M5 21V4c5-5 10 5 15 0v10c-5 5-10-5-15 0',
+ blocks:'M2 13l10 5 10-5v5l-10 5-10-5z M2 13l5-3 M22 13l-5-3 M7 4l5-2 5 2v7l-5 2-5-2z M7 4l5 2 5-2 M12 6v7',
+ bolt:'M14 2L4 14h7l-1 8 10-13h-7z'
+}
 samples.forEach(([,icon,title,detail],i)=>{
  const b=button(el('ideas'),'',()=>template(i))
- b.innerHTML='<i>'+icon+'</i>'+title+'<small>'+detail+'</small>'
+ b.innerHTML='<i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="'+icons[icon]+'"/></svg></i>'+title+'<small>'+detail+'</small>'
 })
 openFile(files[0])
 code.oninput=()=>{current.draft=code.value;lines()}
@@ -153,8 +209,8 @@ code.onscroll=()=>$('pre').scrollTop=code.scrollTop
 for(const id of ['draft','original','versions'])el(id).onclick=()=>show(id)
 el('save').onclick=()=>{save();say('Saved a version of '+current.name+' for this tab.')}
 el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(code.value);say('Copied to clipboard.')}catch{code.select();say('Press Ctrl+C to copy.')}}
-el('setup').onclick=el('connect').onclick=()=>$('dialog').showModal()
-el('closeDialog').onclick=()=>$('dialog').close()
+el('setup').onclick=el('connect').onclick=()=>el('setupDialog').showModal()
+el('closeDialog').onclick=()=>el('setupDialog').close()
 el('reset').onclick=()=>{chat.replaceChildren();ask.value='';ask.focus()}
 async function post(route,data={}){
  if(location.protocol==='file:')throw Error('Start the local server first. See Setup.')
@@ -164,6 +220,7 @@ async function post(route,data={}){
  return result
 }
 function pricing(){
+ ask.placeholder=mode.value==='Templates'?'Try “obby” or “coin pickups”…':'Describe a feature or paste an error…'
  const paid=!['Templates','Ollama'].includes(mode.value)
  el('cost').textContent=paid?(mode.value==='Dual'?'2 calls':'1 call'):'Free · offline'
  el('hint').textContent=paid?'Sends the current draft and prompt to '+(mode.value==='Dual'?'OpenAI and Grok':mode.value)+'. API charges may apply.':mode.value==='Ollama'?'Uses your local Ollama server.':'Templates use built-in examples. Choose a model for custom edits.'
@@ -213,16 +270,16 @@ el('apply').onclick=async()=>{
  }
  }catch(e){say(e.message)}
 }
-ask.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('form').requestSubmit()}}
-$('form').onsubmit=async e=>{
+ask.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('article form').requestSubmit()}}
+$('article form').onsubmit=async e=>{
  e.preventDefault()
  const prompt=ask.value.trim(),file=current,source=file.draft,m=mode.value
  if(!prompt||busy)return
  if(['OpenAI','Grok','Dual'].includes(m)&&!confirm(el('hint').textContent+' Continue with '+file.name+'?'))return
  say(prompt,true);ask.value=''
  if(m==='Templates'){
- const i=[/sleep|points/i,/rebirth/i,/island|world/i,/hud|ui|counter/i].map(r=>r.test(prompt)).lastIndexOf(true)
- return i<0?say('Try sleep points, rebirth, island or HUD. Custom requests require a model.'):template(i)
+ const i=[/coin|score|leaderstat/i,/checkpoint|respawn|flag/i,/obby|course|platform/i,/sprint|run faster|speed/i].map(r=>r.test(prompt)).lastIndexOf(true)
+ return i<0?say('Try coins, checkpoints, obby or sprint. Custom requests require a model.'):template(i)
  }
  busy=true;el('send').disabled=true;el('send').textContent='…'
  try{
