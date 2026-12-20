@@ -1,6 +1,6 @@
 // Shared by the static site and Node. API credentials never belong in this file.
 const providers = {
- Groq:{base:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile',link:'https://console.groq.com/keys'},
+ Groq:{base:'https://api.groq.com/openai/v1',model:'openai/gpt-oss-120b',link:'https://console.groq.com/keys'},
  Gemini:{base:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-3.5-flash-lite',link:'https://aistudio.google.com/apikey'},
  OpenRouter:{base:'https://openrouter.ai/api/v1',model:'openrouter/free',link:'https://openrouter.ai/settings/keys'}
 }
