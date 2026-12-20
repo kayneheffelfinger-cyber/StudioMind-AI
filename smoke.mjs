@@ -9,7 +9,7 @@ const html=await (await fetch(url)).text()
 const js=await (await fetch(url+'/providers.js')).text()+'\n'+await (await fetch(url+'/app.js')).text()
 const dom={}
 function element(){return {classList:{toggle(){}},children:[],append(e){this.children.push(e)},getContext(){return {fillRect(){}}}}}
-const context=vm.createContext({document:{querySelector:s=>dom[s]??=element(),querySelectorAll:()=>[],createElement:element},location:{protocol:'http:',hostname:'127.0.0.1',port:'4317'},fetch:(path,o)=>fetch(url+path,o),confirm:()=>true,setInterval(){}})
+const context=vm.createContext({document:{querySelector:s=>dom[s]??=element(),querySelectorAll:()=>[],createElement:element},AbortSignal,location:{protocol:'http:',hostname:'127.0.0.1',port:'4317'},fetch:(path,o)=>fetch(url+path,o),confirm:()=>true,setInterval(){}})
 vm.runInContext(js,context)
 dom['#ideas'].children[1].onclick()
 assert.match(dom['#code'].value,/RespawnLocation/)

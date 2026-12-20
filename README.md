@@ -16,7 +16,17 @@ The web app holds keys in memory per tab. Select the provider and **Remove key**
 
 The public site sends your key directly to the chosen service with the filename, prompt and complete draft. OpenRouter may route your input to different model providers. Check each provider’s data policy, quotas and billing. Templates require no credentials. The public site has no server call cap. For browser restrictions, OpenAI, Grok, Dual, Ollama or the Studio plugin, [download the full project](https://github.com/kayneheffelfinger-cyber/StudioMind-AI/archive/refs/heads/main.zip).
 
-## First run
+## Connect Roblox Studio
+
+1. On the computer running Studio, extract the [latest ZIP](https://github.com/kayneheffelfinger-cyber/StudioMind-AI/archive/refs/heads/main.zip) and install [Node.js 24](https://nodejs.org/).
+2. Close Studio. On Windows run Install-Plugin-Windows.bat, then Start-Windows.bat. On Mac copy StudioMind.lua to the Studio Plugins folder and run `node server.mjs --open` in the extracted folder. Restart Studio. If the toolbar is missing, check the manual instructions below.
+3. Use the dashboard at http://127.0.0.1:4317 directly, or choose **Connect Studio** on the public website and paste the private pairing code printed in the terminal. Allow local network access if asked. If your browser blocks this, use the local dashboard.
+4. In a test place, stop playtesting and click **Plugins → StudioMind → Connect**. Grant local HTTP access if prompted. The dashboard should say **Studio connected**. Click Connect again to stop the five-second status checks. They send no source. A shared script also counts as recent contact for 16 seconds.
+5. Select one script in Explorer and click **Share**. Open the script under **From Studio** in StudioMind, edit the draft, then **Send to Studio**. Check the draft before you click **Apply** in Studio. Share again after applying.
+
+Use the code only on the official StudioMind page. It authorizes access to shared snapshots and queuing edits for this server run. The website cannot apply an edit itself. Disconnect stops polling and clears the code from this tab. Existing drafts and queued edits remain. Close the terminal to revoke all pairings and clear the queue. No API key is required for the connection. Ollama works from the local dashboard.
+
+## Manual setup and example
 
 1. Extract the whole ZIP. Install [Node.js 24 LTS](https://nodejs.org/) if needed. No npm packages required.
 2. On Windows double-click Start-Windows.bat. On Mac open Terminal in this directory and run `node server.mjs --open`. Keep the terminal open. If needed visit http://127.0.0.1:4317 in your browser.
@@ -38,3 +48,5 @@ Use on a trusted personal computer only. The bridge listens on loopback and chec
 ## Developer check
 
 Start a fresh server without real Studio work open, then run `node smoke.mjs` in another terminal in this directory. It replaces the current snapshot with test data and checks the editor against a simulated DOM, local backup, transfer and rejection paths.
+
+For an isolated pairing test, stop the server and run `node bridge-test.mjs`. It starts and stops a temporary server on the same port.

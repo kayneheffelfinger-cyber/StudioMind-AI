@@ -213,9 +213,16 @@ el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(code.value)
 el('setup').onclick=el('connect').onclick=()=>el('setupDialog').showModal()
 el('closeDialog').onclick=()=>el('setupDialog').close()
 el('reset').onclick=()=>{chat.replaceChildren();ask.value='';ask.focus()}
+let pairing='',pollTimer,refreshId=0
 async function post(route,data={}){
  if(location.protocol==='file:')throw Error('Start the local server first. See Setup.')
- const r=await fetch('/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-StudioMind':'1'},body:JSON.stringify(data)})
+ const headers={'Content-Type':'application/json','X-StudioMind':'1'}
+ if(!localServer){
+  if(!pairing||!['state','queue'].includes(route))throw Error('Pair this tab first.')
+  headers['X-Pairing-Code']=pairing
+ }
+ const endpoint=(localServer?'':'http://127.0.0.1:4317')+'/'+route
+ const r=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify(data),redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:route==='generate'?undefined:AbortSignal.timeout(10000)})
  const result=await r.json()
  if(!r.ok)throw Error(result.error)
  return result
@@ -228,9 +235,12 @@ function pricing(){
 }
 mode.onchange=pricing
 async function refresh(){
+ const request=++refreshId
  try{
- state=await post('state')
- el('settings').textContent='Configured keys: '+(state.keys.join(', ')||'none')+' · '+state.used+'/'+state.limit+' cloud calls used'
+ const next=await post('state')
+ if(request!==refreshId)return false
+ state=next
+ if(localServer)el('settings').textContent='Configured keys: '+(state.keys.join(', ')||'none')+' · '+state.used+'/'+state.limit+' cloud calls used'
  el('note').textContent=state.status||'Local server ready'
  if(state.script?.id!==shared?.id){
   shared=state.script
@@ -241,9 +251,17 @@ async function refresh(){
    say('Studio shared '+shared.name+'. Select it in Explorer to edit.')
   }
  }
- el('connection').textContent=shared?'Studio snapshot':'No snapshot'
- el('connection').className=shared?'live':''
- }catch{el('connection').textContent='Server offline';el('connection').className='';el('note').textContent='Start server · see Setup'}
+ el('connection').textContent=state.studio?'Studio connected':shared?'Script snapshot':'Bridge ready'
+ el('connection').className=state.studio?'live':''
+ if(!localServer)el('pairMessage').textContent=state.studio?'Studio connected. Select a script and click Share.':'Paired with server. Click Connect in Studio to check the plugin.'
+ return true
+ }catch(err){
+  if(request!==refreshId)return false
+  el('connection').textContent='Server offline';el('connection').className=''
+  el('note').textContent='Start server · see Setup'
+  if(!localServer)el('pairMessage').textContent=err.message.includes('rejected')?err.message:'Cannot reach the bridge. Start the latest server, allow local network access, or use the local dashboard.'
+  return false
+ }
 }
 const localServer=location.hostname==='127.0.0.1' && location.port==='4317'
 const sessionKeys=new Map()
@@ -301,7 +319,42 @@ if(localServer){
 }else{
  el('connection').textContent='Web workspace'
  el('note').textContent='Local edits · saved in this tab only'
- el('connect').textContent='Get Studio plugin'
+ el('connect').textContent='Connect Studio'
+ el('localGuide').hidden=true
+ const field=el('pairCode')
+ el('setupDialog').onclose=()=>{field.value=''}
+ function detach(){
+  clearInterval(pollTimer);refreshId++
+  pairing='';field.value='';shared=null;state=null
+  el('shared').textContent='No script shared yet'
+  el('pair').hidden=false;field.hidden=false;el('disconnect').hidden=true
+  el('connection').textContent='Web workspace';el('connection').className=''
+  el('pairMessage').textContent='Disconnected. Restart the server to invalidate the code. Already queued edits stay queued.'
+  el('apply').textContent='Set up Studio'
+  el('note').textContent='Local edits · saved in this tab only'
+ }
+ el('disconnect').onclick=detach
+ el('pair').onclick=async()=>{
+  if(location.hostname!=='kayneheffelfinger-cyber.github.io'||location.protocol!=='https:'||window.top!==window.self){
+   el('pairMessage').textContent='Open the official StudioMind website directly to pair.'
+   return
+  }
+  const value=field.value.trim()
+  field.value=''
+  if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)){
+   el('pairMessage').textContent='Use the pairing code from the terminal, not an API key.'
+   return
+  }
+  pairing=value;el('pair').disabled=true
+  el('pairMessage').textContent='Connecting to the server on this computer…'
+  const ready=await refresh()
+  el('pair').disabled=false
+  if(!ready){pairing='';return}
+  el('pair').hidden=true;field.hidden=true;el('disconnect').hidden=false
+  el('apply').textContent='Send to Studio'
+  pollTimer=setInterval(refresh,2500)
+ }
+ if(typeof window!=='undefined')window.addEventListener('pagehide',detach)
  el('setup').textContent='Studio setup'
  mode.disabled=false
  el('hint').textContent='Select API keys for Groq, Gemini or OpenRouter. Templates work offline.'
@@ -310,9 +363,9 @@ if(localServer){
  el('download').hidden=false
 }
 el('apply').onclick=async()=>{
- if(!localServer)return el('setup').click()
+ if(!localServer&&!pairing)return el('setup').click()
  try{
- await refresh()
+ if(!await refresh())return say('Check the Studio connection and try again.')
  if(!shared)return el('setup').click()
  if(current!==shared)return say('Open the latest shared script first. You can paste an example into its draft.')
  if(current.draft===current.source)return say('Edit the draft first.')
