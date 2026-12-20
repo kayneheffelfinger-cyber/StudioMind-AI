@@ -8,7 +8,7 @@ Open [StudioMind AI](https://kayneheffelfinger-cyber.github.io/StudioMind-AI/), 
 
 | Provider | Default model | Local key variable |
 | --- | --- | --- |
-| [Groq](https://console.groq.com/keys) | llama-3.3-70b-versatile | GROQ_API_KEY |
+| [Groq](https://console.groq.com/keys) | openai/gpt-oss-120b | GROQ_API_KEY |
 | [Gemini](https://aistudio.google.com/apikey) | gemini-3.5-flash-lite | GEMINI_API_KEY |
 | [OpenRouter](https://openrouter.ai/settings/keys) | openrouter/free | OPENROUTER_API_KEY |
 
